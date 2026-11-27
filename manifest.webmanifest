@@ -1,0 +1,16 @@
+{
+  "name": "Sổ việc mỗi ngày",
+  "short_name": "Sổ việc",
+  "description": "Danh sách việc cần làm theo ngày, tuần, tháng. Chạy offline, nhắc trước 1 ngày và 1 giờ.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f2",
+  "theme_color": "#1c7a5a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

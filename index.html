@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sổ việc mỗi ngày</title>
+<meta name="description" content="Danh sách việc cần làm theo ngày, tuần, tháng. Chạy offline, nhắc trước 1 ngày và 1 giờ.">
+<meta name="theme-color" content="#1c7a5a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111714" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sổ việc">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* Layout: one narrow column like a pocket planner; view tabs (ngày/tuần/tháng) on top, list or calendar below, fixed add bar at the bottom */
+:root {
+  --bg: #f3f5f2; --surface: #ffffff; --ink: #1b2620; --muted: #5f6d65; --line: #dde3de;
+  --accent: #1c7a5a; --accent-ink: #ffffff; --accent-soft: #dcefe6;
+  --warn: #b5560f; --warn-soft: #fbe9da; --star: #c98a06; --danger: #b3261e;
+  --shadow: 0 1px 2px rgba(20,40,30,.06), 0 4px 16px rgba(20,40,30,.06);
+  --f-display: "Lexend", "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111714; --surface: #19211d; --ink: #e6ede8; --muted: #9aaba1; --line: #2a3530;
+    --accent: #4cc095; --accent-ink: #0b1a13; --accent-soft: #1d3a2e;
+    --warn: #f0a266; --warn-soft: #3a2a1c; --star: #f2c14e; --danger: #ff8a80;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.5;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.wrap { max-width: 680px; margin: 0 auto; padding-block: 16px 150px; display: flex; flex-direction: column; gap: 16px; }
+
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
+.tab { border: none; background: transparent; border-radius: 10px; padding: 8px 0; font-weight: 600; font-size: .92rem; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.menu-btn { border: none; background: transparent; width: 40px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
+
+header.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dayname { font-family: var(--f-display); font-size: 1.7rem; font-weight: 700; line-height: 1.15; margin: 0; text-wrap: balance; }
+.daysub { color: var(--muted); font-size: .95rem; margin: 2px 0 0; }
+.nav { display: flex; gap: 6px; }
+.iconbtn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; }
+.pill { height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: .9rem; }
+.pill.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+
+.strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.wd { border: 1px solid transparent; background: transparent; border-radius: 14px; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.wd .l { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.wd .n { font-family: var(--f-display); font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dots { height: 6px; display: flex; gap: 3px; justify-content: center; }
+.dot { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: .55; }
+.dot.all { background: var(--accent); opacity: 1; }
+.wd.today .n { color: var(--accent); }
+.wd.sel { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow); }
+
+.progress { display: flex; align-items: center; gap: 12px; }
+.bar { flex: 1; height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .3s ease; }
+.progress .t { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.banner { background: var(--warn-soft); border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.banner p { margin: 0; font-size: .93rem; min-width: 0; flex: 1 1 200px; }
+.banner button { border: none; background: var(--warn); color: var(--surface); border-radius: 10px; padding: 8px 12px; font-weight: 600; font-size: .9rem; }
+.banner.info { background: var(--accent-soft); }
+.banner.info button { background: var(--accent); color: var(--accent-ink); }
+
+.sec-title { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 4px 2px -8px; }
+ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+li.task { background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); display: flex; align-items: flex-start; gap: 10px; padding: 12px 10px 12px 12px; }
+.check { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--muted); background: transparent; display: grid; place-items: center; margin-top: 1px; padding: 0; }
+.check svg { opacity: 0; }
+li.task.done .check { background: var(--accent); border-color: var(--accent); }
+li.task.done .check svg { opacity: 1; }
+.body { flex: 1; min-width: 0; background: none; border: none; text-align: left; padding: 2px 0; }
+.body .title { display: block; font-weight: 500; overflow-wrap: anywhere; }
+li.task.done .title { text-decoration: line-through; color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; font-size: .82rem; color: var(--muted); align-items: center; }
+.meta .time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
+.meta .bellmini { display: inline-flex; align-items: center; gap: 3px; }
+.meta .note { overflow-wrap: anywhere; }
+.star { flex: none; width: 36px; height: 36px; border: none; background: none; display: grid; place-items: center; color: var(--muted); border-radius: 10px; padding: 0; }
+.star.on { color: var(--star); }
+
+.empty { text-align: center; padding: 32px 16px; color: var(--muted); background: var(--surface); border-radius: 16px; border: 1px dashed var(--line); }
+.empty strong { display: block; color: var(--ink); font-family: var(--f-display); font-size: 1.1rem; margin-bottom: 4px; }
+
+/* week view */
+.weeklist { display: flex; flex-direction: column; gap: 8px; }
+.wrow { background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; padding: 10px 12px; border: 1px solid transparent; text-align: left; width: 100%; }
+.wrow.today { border-color: var(--accent); }
+.wrow .d { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+.wrow .d .l { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.wrow .d .n { font-family: var(--f-display); font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.wrow.today .d .n { color: var(--accent); }
+.wrow ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wrow li { font-size: .92rem; display: flex; gap: 8px; min-width: 0; }
+.wrow li .tm { flex: none; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; min-width: 42px; }
+.wrow li .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrow li.dn .tx { text-decoration: line-through; color: var(--muted); }
+.wrow .none { color: var(--muted); font-size: .9rem; }
+
+/* month view */
+.month { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 8px; }
+.mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.mh { text-align: center; font-size: .72rem; font-weight: 600; color: var(--muted); letter-spacing: .06em; padding: 6px 0; }
+.mc { border: none; background: transparent; border-radius: 10px; min-height: 64px; padding: 6px 2px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.mc .n { font-variant-numeric: tabular-nums; font-weight: 600; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; }
+.mc.out .n { color: var(--muted); opacity: .5; }
+.mc.today .n { background: var(--accent); color: var(--accent-ink); }
+.mc.sel { background: var(--accent-soft); }
+.mc .c { font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mc .c.all { color: var(--accent); font-weight: 600; }
+.mc .c.left { color: var(--warn); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); padding: 6px 4px 2px; }
+
+/* add bar */
+.addbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: linear-gradient(to top, var(--bg) 70%, transparent);
+  padding-top: 16px; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.addbar form { max-width: 680px; margin: 0 auto; display: flex; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 6px; box-shadow: var(--shadow); align-items: center; }
+.addbar input[type=text] { flex: 1; min-width: 0; border: none; background: transparent; padding: 10px 8px; outline: none; }
+.addbar input[type=time] { flex: none; width: 104px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 7px 6px; font-size: .9rem; }
+.btn { border: none; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 10px 16px; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--line); }
+.btn.wide { width: 100%; }
+
+/* sheets */
+.scrim { position: fixed; inset: 0; background: rgba(10,20,15,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 30; }
+.sheet { width: 100%; max-width: 560px; background: var(--surface); border-radius: 20px 20px 0 0; padding: 20px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 14px; max-height: 92vh; overflow: auto; }
+@media (min-width: 700px) { .scrim { align-items: center; } .sheet { border-radius: 20px; } }
+.sheet h2 { margin: 0; font-family: var(--f-display); font-size: 1.25rem; }
+.sheet h3 { margin: 4px 0 -6px; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.sheet p { margin: 0; color: var(--muted); font-size: .92rem; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: .85rem; font-weight: 600; color: var(--muted); }
+.field input, .field textarea { border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 10px 12px; width: 100%; min-width: 0; }
+.field textarea { min-height: 72px; resize: vertical; }
+.row2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; }
+.toggle { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.toggle input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.remind { border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.remind .hint { font-size: .84rem; color: var(--muted); }
+.actions { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.actions .r { display: flex; gap: 8px; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 14px; display: flex; gap: 14px; align-items: center; z-index: 40; max-width: calc(100% - 32px); font-size: .92rem; }
+.toast button { background: none; border: none; color: var(--accent-soft); font-weight: 700; }
+.foot { font-size: .8rem; color: var(--muted); text-align: center; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs" role="tablist" aria-label="Kiểu xem">
+    <button class="tab" role="tab" data-view="day" id="tabDay">Ngày</button>
+    <button class="tab" role="tab" data-view="week" id="tabWeek">Tuần</button>
+    <button class="tab" role="tab" data-view="month" id="tabMonth">Tháng</button>
+    <button class="menu-btn" id="menuBtn" aria-label="Cài đặt và sao lưu"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+  </div>
+
+  <div class="banner info" id="installBanner" hidden>
+    <p id="installText">Cài app lên máy để mở nhanh và dùng khi không có mạng.</p>
+    <button id="installBtn">Cài app</button>
+  </div>
+
+  <header class="top">
+    <div>
+      <h1 class="dayname" id="headTitle">Hôm nay</h1>
+      <p class="daysub" id="headSub"></p>
+    </div>
+    <div class="nav">
+      <button class="iconbtn" id="prev" aria-label="Trước"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="pill" id="todayBtn">Hôm nay</button>
+      <button class="iconbtn" id="next" aria-label="Sau"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+    </div>
+  </header>
+
+  <!-- DAY -->
+  <section id="viewDay" class="stack" style="gap:16px">
+    <nav class="strip" id="strip" aria-label="Chọn ngày trong tuần"></nav>
+    <div class="progress"><div class="bar"><i id="barfill"></i></div><span class="t" id="ptext">0/0 việc xong</span></div>
+    <div class="banner" id="carry" hidden><p id="carryText"></p><button id="carryBtn">Chuyển sang hôm nay</button></div>
+    <ul class="list" id="list"></ul>
+    <p class="sec-title" id="doneTitle" hidden>Đã xong</p>
+    <ul class="list" id="doneList"></ul>
+    <div class="empty" id="empty" hidden><strong>Chưa có việc nào cho ngày này</strong>Gõ việc vào ô bên dưới, chọn giờ nếu cần, rồi bấm Thêm.</div>
+  </section>
+
+  <!-- WEEK -->
+  <section id="viewWeek" class="weeklist" hidden></section>
+
+  <!-- MONTH -->
+  <section id="viewMonth" class="month" hidden>
+    <div class="mgrid" id="mgrid"></div>
+    <div class="legend"><span>Số dưới ngày: việc đã xong / tổng số việc</span></div>
+  </section>
+
+  <p class="foot" id="foot">Dữ liệu lưu trên máy này và dùng được khi không có mạng.</p>
+</div>
+
+<div class="addbar">
+  <form id="addForm" autocomplete="off">
+    <input type="text" id="addInput" placeholder="Thêm việc cần làm…" aria-label="Việc cần làm" maxlength="200">
+    <input type="time" id="addTime" aria-label="Giờ (không bắt buộc)">
+    <button class="btn" type="submit">Thêm</button>
+  </form>
+</div>
+
+<!-- edit sheet -->
+<div class="scrim" id="editScrim" hidden>
+  <form class="sheet" id="editForm" role="dialog" aria-modal="true" aria-labelledby="editH">
+    <h2 id="editH">Sửa việc</h2>
+    <div class="field"><label for="eTitle">Việc cần làm</label><input id="eTitle" maxlength="200" required></div>
+    <div class="row2">
+      <div class="field"><label for="eDate">Ngày</label><input id="eDate" type="date" required></div>
+      <div class="field"><label for="eTime">Giờ</label><input id="eTime" type="time"></div>
+    </div>
+    <div class="field"><label for="eNote">Ghi chú</label><textarea id="eNote" maxlength="1000"></textarea></div>
+    <label class="toggle"><input type="checkbox" id="eStar"> Việc quan trọng</label>
+    <div class="remind">
+      <label class="toggle"><input type="checkbox" id="eR1d"> Nhắc trước 1 ngày</label>
+      <label class="toggle"><input type="checkbox" id="eR1h"> Nhắc trước 1 giờ</label>
+      <span class="hint" id="eRemindHint">Việc không đặt giờ sẽ được tính là 8:00 sáng.</span>
+      <button type="button" class="btn ghost" id="eCal">Thêm vào lịch điện thoại để nhắc cả khi tắt app</button>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn danger" id="eDelete">Xoá việc</button>
+      <div class="r"><button type="button" class="btn ghost" id="eCancel">Huỷ</button><button type="submit" class="btn">Lưu</button></div>
+    </div>
+  </form>
+</div>
+
+<!-- menu sheet -->
+<div class="scrim" id="menuScrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="menuH">
+    <h2 id="menuH">Cài đặt</h2>
+    <h3>Nhắc việc</h3>
+    <p>Lịch của điện thoại sẽ báo trước 1 ngày và 1 giờ, kể cả khi tắt app và không có mạng. Bấm nút dưới để đưa mọi việc sắp tới vào lịch.</p>
+    <button class="btn" id="mCalAll">Đưa các việc sắp tới vào lịch</button>
+    <p id="notifState">Khi app đang mở hoặc chạy nền, app cũng hiện thông báo.</p>
+    <button class="btn ghost" id="mNotif">Cho phép thông báo</button>
+    <label class="toggle"><input type="checkbox" id="mDefault"> Tự bật nhắc trước 1 ngày và 1 giờ cho việc mới</label>
+    <h3>Sao lưu</h3>
+    <p>Dữ liệu chỉ nằm trên máy này. Để chuyển sang máy khác, lưu ra file rồi mở file đó trên máy kia.</p>
+    <div class="row2">
+      <button class="btn ghost" id="mExport">Lưu ra file</button>
+      <button class="btn ghost" id="mImport">Mở từ file</button>
+    </div>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <button class="btn ghost" id="mClose">Đóng</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toastText"></span><button id="toastUndo" hidden>Hoàn tác</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>
