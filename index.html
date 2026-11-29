@@ -94,6 +94,8 @@ li.task.done .title { text-decoration: line-through; color: var(--muted); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; font-size: .82rem; color: var(--muted); align-items: center; }
 .meta .time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
 .meta .bellmini { display: inline-flex; align-items: center; gap: 3px; }
+.meta .bellmini.todo { color: var(--warn); font-weight: 600; }
+.meta .bellmini.ok { color: var(--accent); }
 .meta .note { overflow-wrap: anywhere; }
 .star { flex: none; width: 36px; height: 36px; border: none; background: none; display: grid; place-items: center; color: var(--muted); border-radius: 10px; padding: 0; }
 .star.on { color: var(--star); }
@@ -240,7 +242,8 @@ li.task.done .title { text-decoration: line-through; color: var(--muted); }
       <label class="toggle"><input type="checkbox" id="eR1d"> Nhắc trước 1 ngày</label>
       <label class="toggle"><input type="checkbox" id="eR1h"> Nhắc trước 1 giờ</label>
       <span class="hint" id="eRemindHint">Việc không đặt giờ sẽ được tính là 8:00 sáng.</span>
-      <button type="button" class="btn ghost" id="eCal">Thêm vào lịch điện thoại để nhắc cả khi tắt app</button>
+      <span class="hint">Chuông chỉ kêu sau khi bạn bấm nút dưới đây và chọn "Thêm tất cả" trong app Lịch.</span>
+      <button type="button" class="btn" id="eCal">Thêm vào app Lịch để có chuông nhắc</button>
     </div>
     <div class="actions">
       <button type="button" class="btn danger" id="eDelete">Xoá việc</button>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thêm vào Lịch · Sổ việc</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root { --bg:#f3f5f2; --surface:#fff; --ink:#1b2620; --muted:#5f6d65; --line:#dde3de; --accent:#1c7a5a; --accent-ink:#fff; --accent-soft:#dcefe6; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg:#111714; --surface:#19211d; --ink:#e6ede8; --muted:#9aaba1; --line:#2a3530; --accent:#4cc095; --accent-ink:#0b1a13; --accent-soft:#1d3a2e; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height:1.5;
+  padding: calc(24px + env(safe-area-inset-top,0px)) max(16px, env(safe-area-inset-right,0px)) 32px max(16px, env(safe-area-inset-left,0px)); }
+main { max-width: 520px; margin: 0 auto; display:flex; flex-direction:column; gap:16px; }
+h1 { margin:0; font-size:1.5rem; }
+p { margin:0; color:var(--muted); }
+ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+ul li { background:var(--surface); border-radius:14px; padding:12px 14px; box-shadow:0 1px 2px rgba(0,0,0,.06); overflow-wrap:anywhere; }
+ul li small { display:block; color:var(--muted); }
+.btn { display:block; width:100%; text-align:center; border:none; border-radius:14px; background:var(--accent); color:var(--accent-ink); font: inherit; font-weight:700; font-size:1.05rem; padding:16px; text-decoration:none; }
+ol { margin:0; padding-left:20px; color:var(--muted); }
+.err { background: var(--accent-soft); border-radius: 12px; padding: 12px; color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Thêm vào app Lịch</h1>
+  <p id="sum">Đang đọc danh sách việc…</p>
+  <ul id="list"></ul>
+  <a class="btn" id="go" href="#">Thêm vào Lịch</a>
+  <ol>
+    <li>Bấm nút xanh ở trên.</li>
+    <li>iPhone hỏi có thêm sự kiện không, bấm <b>Thêm tất cả</b>.</li>
+    <li>Xong rồi thì đóng trang này và quay lại app Sổ việc.</li>
+  </ol>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let ics = "";
+  try {
+    const raw = location.hash.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(raw + "===".slice((raw.length + 3) % 4));
+    ics = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+    if (!ics.startsWith("BEGIN:VCALENDAR")) throw 0;
+  } catch {
+    $("sum").textContent = "Không đọc được danh sách việc. Hãy quay lại app Sổ việc và bấm lại nút Thêm vào Lịch.";
+    $("sum").className = "err"; $("go").hidden = true; return;
+  }
+  // Show what will be added
+  const unfold = ics.replace(/\r\n /g, "");
+  const un = (s) => s.replace(/\\n/g, "\n").replace(/\\([,;\\])/g, "$1");
+  const events = unfold.split("BEGIN:VEVENT").slice(1).map((b) => {
+    const get = (k) => { const m = b.match(new RegExp("^" + k + "[^:]*:(.*)$", "m")); return m ? m[1] : ""; };
+    const s = get("DTSTART"); const d = new Date(Date.UTC(+s.slice(0,4), +s.slice(4,6)-1, +s.slice(6,8), +s.slice(9,11), +s.slice(11,13)));
+    const alarms = (b.match(/TRIGGER:-P1D/) ? ["trước 1 ngày"] : []).concat(b.match(/TRIGGER:-PT1H/) ? ["trước 1 giờ"] : []);
+    return { title: un(get("SUMMARY")), when: d, alarms };
+  });
+  $("sum").textContent = events.length === 1 ? "Sẽ thêm 1 việc, kèm chuông nhắc:" : "Sẽ thêm " + events.length + " việc, kèm chuông nhắc:";
+  for (const e of events) {
+    const li = document.createElement("li");
+    li.textContent = e.title;
+    const sm = document.createElement("small");
+    sm.textContent = e.when.toLocaleString("vi-VN", { weekday: "long", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + " · Nhắc " + e.alarms.join(", ");
+    li.appendChild(sm);
+    $("list").appendChild(li);
+  }
+  $("go").href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
+})();
+</script>
+</body>
+</html>

@@ -10,6 +10,7 @@
   const today = () => ymd(new Date());
   const mondayOf = (s) => addDays(s, -((parse(s).getDay() + 6) % 7));
   const DEFAULT_HOUR = "08:00";
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
   // ---------- storage (this device, works offline) ----------
   const KEY = "so-viec-tasks-v1";
@@ -119,10 +120,15 @@
       const body = el("button", "body"); body.setAttribute("aria-label", "Sửa: " + t.title);
       body.appendChild(el("span", "title", t.title));
       const r = [t.r1d && "1 ngày", t.r1h && "1 giờ"].filter(Boolean);
-      if (t.time || t.note || r.length) {
+      if (t.time || t.note || (r.length && !t.done)) {
         const meta = el("span", "meta");
         if (t.time) meta.appendChild(el("span", "time", t.time));
-        if (r.length && !t.done) { const b = el("span", "bellmini"); b.innerHTML = BELL; b.append(" Nhắc trước " + r.join(", ")); meta.appendChild(b); }
+        if (r.length && !t.done) {
+          const inCal = t.calKey === calKey(t);
+          const b = el("span", "bellmini" + (inCal ? " ok" : " todo")); b.innerHTML = BELL;
+          b.append(inCal ? " Đã gửi sang Lịch, nhắc trước " + r.join(", ") : " Chưa vào Lịch, chưa có chuông");
+          meta.appendChild(b);
+        }
         if (t.note) meta.appendChild(el("span", "note", t.note.length > 80 ? t.note.slice(0, 80) + "…" : t.note));
         body.appendChild(meta);
       }
@@ -201,9 +207,13 @@
     if (!v) return;
     const time = $("addTime").value;
     const date = view === "day" ? selected : (view === "week" && mondayOf(selected) !== mondayOf(today()) ? selected : today());
-    put(newId(), { title: v, date, time, note: "", done: false, star: false, r1d: settings.remindDefault, r1h: settings.remindDefault, createdAt: Date.now() });
+    const id = newId();
+    put(id, { title: v, date, time, note: "", done: false, star: false, r1d: settings.remindDefault, r1h: settings.remindDefault, createdAt: Date.now() });
     $("addInput").value = ""; $("addTime").value = "";
-    if (view !== "day") showToast("Đã thêm vào ngày " + shortDate(date));
+    const nt = tasks.get(id);
+    if ((nt.r1d || nt.r1h) && dueAt(nt) > new Date()) {
+      showToast((view !== "day" ? "Đã thêm vào ngày " + shortDate(date) + ". " : "") + "Bấm để có chuông nhắc:", () => downloadIcs([{ id, ...tasks.get(id) }], "viec-" + date + ".ics"), "Thêm vào Lịch", 9000);
+    } else if (view !== "day") showToast("Đã thêm vào ngày " + shortDate(date));
   });
   $("carryBtn").onclick = () => {
     const t = today();
@@ -246,6 +256,7 @@
     const nt = formTask();
     put(editing, nt);
     if (!nt.r1d && !nt.r1h) { showToast("Hãy bật ít nhất một lần nhắc."); return; }
+    if (dueAt(nt) <= new Date()) { showToast("Giờ của việc này đã qua nên không nhắc được nữa."); return; }
     downloadIcs([{ id: editing, ...nt }], "viec-" + nt.date + ".ics");
   };
 
@@ -275,23 +286,31 @@
     L.push("END:VCALENDAR");
     return L.join("\r\n") + "\r\n";
   }
+  const calKey = (t) => [t.date, t.time || "", t.title, t.r1d ? 1 : 0, t.r1h ? 1 : 0].join("|");
+  function markInCal(list) {
+    for (const t of list) { const cur = tasks.get(t.id); if (cur) tasks.set(t.id, { ...cur, calKey: calKey(cur) }); }
+    save(); render();
+  }
+  const b64url = (str) => { const bytes = new TextEncoder().encode(str); let bin = ""; bytes.forEach((b) => (bin += String.fromCharCode(b))); return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
   async function downloadIcs(list, name) {
-    const blob = new Blob([buildIcs(list)], { type: "text/calendar;charset=utf-8" });
+    const ics = buildIcs(list);
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
     const file = new File([blob], name, { type: "text/calendar" });
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     if (isIOS) {
-      // iPhone mở file lịch trực tiếp và hỏi "Thêm tất cả" vào app Lịch
-      const reader = new FileReader();
-      reader.onload = () => { location.href = reader.result; };
-      reader.readAsDataURL(blob);
+      // App mở từ màn hình chính không tự mở được file lịch, nên mở một trang trong Safari để iPhone hỏi "Thêm tất cả" vào app Lịch.
+      // Nội dung nằm sau dấu #, không gửi lên máy chủ nào.
+      const a = el("a"); a.href = "lich.html#" + b64url(ics); a.target = "_blank"; a.rel = "noopener";
+      document.body.appendChild(a); a.click(); a.remove();
+      markInCal(list);
       return;
     }
     if (navigator.canShare && /Android/.test(navigator.userAgent) && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: "Thêm vào lịch" }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+      try { await navigator.share({ files: [file], title: "Thêm vào lịch" }); markInCal(list); return; } catch (e) { if (e && e.name === "AbortError") return; }
     }
     const a = el("a"); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    markInCal(list);
     showToast("Đã tải file lịch. Mở file đó để thêm vào lịch.");
   }
   $("mCalAll").onclick = () => {
@@ -374,12 +393,12 @@
 
   // ---------- toast ----------
   let toastTimer;
-  function showToast(text, undo) {
+  function showToast(text, undo, label, ms) {
     $("toastText").textContent = text;
-    const u = $("toastUndo"); u.hidden = !undo;
+    const u = $("toastUndo"); u.hidden = !undo; u.textContent = label || "Hoàn tác";
     u.onclick = () => { undo && undo(); $("toast").hidden = true; };
     $("toast").hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; }, 5000);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; }, ms || 5000);
   }
 
   // ---------- install + offline ----------
@@ -388,7 +407,6 @@
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; if (!standalone) { $("installBanner").hidden = false; $("installBtn").hidden = false; } });
   $("installBtn").onclick = async () => { if (!deferred) return; deferred.prompt(); try { await deferred.userChoice; } catch {} deferred = null; $("installBanner").hidden = true; };
   window.addEventListener("appinstalled", () => { $("installBanner").hidden = true; showToast("Đã cài app"); });
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
   if (isIOS && !standalone && !read("so-viec-ios-hint-off", false)) {
     $("installBanner").hidden = false;
     $("installText").textContent = "Để cài app: bấm nút Chia sẻ của Safari, rồi chọn \"Thêm vào MH chính\".";
