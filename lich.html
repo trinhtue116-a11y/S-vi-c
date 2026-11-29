@@ -20,6 +20,8 @@ ul li { background:var(--surface); border-radius:14px; padding:12px 14px; box-sh
 ul li small { display:block; color:var(--muted); }
 .btn { display:block; width:100%; text-align:center; border:none; border-radius:14px; background:var(--accent); color:var(--accent-ink); font: inherit; font-weight:700; font-size:1.05rem; padding:16px; text-decoration:none; }
 ol { margin:0; padding-left:20px; color:var(--muted); }
+.help { background: var(--surface); border-radius: 14px; padding: 14px; display:flex; flex-direction:column; gap:10px; }
+.btn.ghost { background: transparent; color: var(--accent); border: 2px solid var(--accent); font-size: 1rem; padding: 12px; }
 .err { background: var(--accent-soft); border-radius: 12px; padding: 12px; color: var(--ink); }
 </style>
 </head>
@@ -31,9 +33,16 @@ ol { margin:0; padding-left:20px; color:var(--muted); }
   <a class="btn" id="go" href="#">Thêm vào Lịch</a>
   <ol>
     <li>Bấm nút xanh ở trên.</li>
-    <li>iPhone hỏi có thêm sự kiện không, bấm <b>Thêm tất cả</b>.</li>
+    <li>iPhone hiện danh sách việc, bấm <b>Thêm tất cả</b>.</li>
     <li>Xong rồi thì đóng trang này và quay lại app Sổ việc.</li>
   </ol>
+  <div class="help">
+    <p><b>Nếu bấm nút xanh mà chỉ thấy Ghi chú, Lời nhắc…</b> nghĩa là trang này đang mở trong khung xem nhanh, chưa phải Safari thật. Hãy bấm biểu tượng <b>la bàn Safari</b> ở góc dưới bên phải để mở trang trong Safari, rồi bấm nút xanh lại.</p>
+    <p>Không thấy la bàn? Bấm nút dưới đây để chép link, mở app <b>Safari</b>, dán vào ô địa chỉ rồi bấm Đi.</p>
+    <button class="btn ghost" id="copy" type="button">Chép link trang này</button>
+    <p>Vẫn không được? Bấm <b>Lưu file lịch</b>, chọn <b>Lưu vào Tệp</b>, rồi mở app <b>Tệp</b> và bấm vào file đó.</p>
+    <a class="btn ghost" id="dl" href="#" download="so-viec.ics">Lưu file lịch</a>
+  </div>
 </main>
 <script>
 (() => {
@@ -67,6 +76,12 @@ ol { margin:0; padding-left:20px; color:var(--muted); }
     $("list").appendChild(li);
   }
   $("go").href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
+  try { $("dl").href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); } catch { $("dl").href = $("go").href; }
+  $("copy").onclick = async () => {
+    const b = $("copy");
+    try { await navigator.clipboard.writeText(location.href); b.textContent = "Đã chép link. Giờ mở Safari và dán vào."; }
+    catch { b.textContent = "Không chép được. Bấm giữ ô địa chỉ để chép."; }
+  };
 })();
 </script>
 </body>
