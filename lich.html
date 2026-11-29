@@ -30,7 +30,7 @@ ol { margin:0; padding-left:20px; color:var(--muted); }
   <h1>Thêm vào app Lịch</h1>
   <p id="sum">Đang đọc danh sách việc…</p>
   <ul id="list"></ul>
-  <a class="btn" id="go" href="#">Thêm vào Lịch</a>
+  <a class="btn" id="go" href="#" aria-disabled="true">Đang chuẩn bị…</a>
   <ol>
     <li>Bấm nút xanh ở trên.</li>
     <li>iPhone hiện danh sách việc, bấm <b>Thêm tất cả</b>.</li>
@@ -75,8 +75,18 @@ ol { margin:0; padding-left:20px; color:var(--muted); }
     li.appendChild(sm);
     $("list").appendChild(li);
   }
-  $("go").href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
-  try { $("dl").href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); } catch { $("dl").href = $("go").href; }
+  // Safari iPhone chỉ mở bảng thêm vào Lịch khi nhận file .ics thật từ trang web.
+  // Bộ phận chạy nền của app (service worker) tạo file đó ngay trên máy từ link su-kien.ics.
+  const go = $("go");
+  const ready = (href) => { go.href = href; go.textContent = "Thêm vào Lịch"; go.removeAttribute("aria-disabled"); };
+  const icsUrl = "su-kien.ics?d=" + location.hash.slice(1);
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready)
+      .then(() => ready(icsUrl))
+      .catch(() => ready("data:text/calendar;charset=utf-8," + encodeURIComponent(ics)));
+    setTimeout(() => { if (go.hasAttribute("aria-disabled")) ready("data:text/calendar;charset=utf-8," + encodeURIComponent(ics)); }, 8000);
+  } else ready("data:text/calendar;charset=utf-8," + encodeURIComponent(ics));
+  try { $("dl").href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); } catch { $("dl").href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics); }
   $("copy").onclick = async () => {
     const b = $("copy");
     try { await navigator.clipboard.writeText(location.href); b.textContent = "Đã chép link. Giờ mở Safari và dán vào."; }
